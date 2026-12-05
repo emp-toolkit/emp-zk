@@ -4,47 +4,30 @@
 
 <img src="https://raw.githubusercontent.com/emp-toolkit/emp-readme/main/art/logo-full.jpg" width=300px/>
 
-> **Which version do I want?**
->
-> - **Existing projects pinned to the previous line: stay on `v0.3.x`**
->   (the `v0.3.x` branch — there is no `0.3.0` tag). It is maintained separately
->   and receives backported fixes.
-> - **New projects, or willing to migrate: use `v1.0.0-alpha.2`**, which pairs
->   with emp-tool and emp-ot `v1.0.0-alpha.2`. This is a
->   pre-1.0 alpha — headers and names may change between alpha tags and before
->   the final `1.0.0`, so pin to a specific tag and pin the paired emp-tool /
->   emp-ot tags. CMake package metadata is numeric `1.0.0` (a `project(VERSION)`
->   cannot carry a prerelease suffix); the alpha status lives in the git tag.
+emp-zk implements zero-knowledge proofs: a prover convinces a verifier that a
+circuit accepts the prover's secret witness, and reveals nothing else. The
+protocols follow [Wolverine](https://eprint.iacr.org/2020/925),
+[Quicksilver](https://eprint.iacr.org/2021/076) and
+[Mystique](https://eprint.iacr.org/2021/730):
 
-## Protocols
-
-This repository implements fast, communication-efficient zero-knowledge proofs
-for Boolean and arithmetic circuits and for polynomial relations, following
-[Wolverine](https://eprint.iacr.org/2020/925),
-[Quicksilver](https://eprint.iacr.org/2021/076), and
-[Mystique](https://eprint.iacr.org/2021/730). It comprises:
-
-- **`emp-zk-bool`** — Boolean-circuit ZK on a native emp-tool `BooleanContext`
-  (`ZKBoolContext`) driven by an explicit `ZKBoolSession` handle: no global
-  backend, gadgets receive the session explicitly, and circuit values are
-  `ZKBit` (`Bit_T`) and the runtime-width `ZKUInt` / `ZKInt`
-  (`DynamicUInt_T` / `DynamicInt_T` over `ZKBoolContext`); fixed-width integers are
-  available as `Int_T<…, N>`. The correlated-OT engine is emp-ot's
-  `SilentFerret` with sized prepay.
-- **`emp-zk-arith`** — a special-purpose algebraic-ZK library over
-  authenticated field elements (`IntFp`, prime field p = 2⁶¹ − 1): private
-  inputs, multiplication, and inner-product / polynomial-relation gadgets, plus
-  an edabit bool↔arith conversion bridge. Matrix multiplication and SIS are
-  included as tested example constructions (see `test/arith/`).
-- **RAM / ROM / set-membership** ZK gadgets (`ZKRam` / `ZKROM` / `ZKSet`, plus a
-  permutation proof) built on the Boolean session.
+- **`emp-zk-bool`**: proofs for Boolean circuits. A `ZKBoolSession` runs the
+  proof, and circuit values are emp-tool's types over its context: `ZKBit`,
+  the runtime-width `ZKUInt` / `ZKInt`, and the fixed-width `Int_T<…, N>`. The
+  correlated OTs come from emp-ot's `SilentFerret`.
+- **`emp-zk-arith`**: proofs over the prime field p = 2⁶¹ − 1 (`IntFp`), with
+  private inputs, multiplication, inner products and polynomial relations,
+  and conversion between Boolean and arithmetic values (edabits). Matrix
+  multiplication and SIS are tested examples (`test/arith/`).
+- **RAM, ROM and set membership** (`ZKRam`, `ZKROM`, `ZKSet`) and a
+  permutation proof, built on the Boolean session.
 
 ## Requirements
 
 - CMake ≥ 3.21 (emp-tool needs ≥ 3.25)
 - A C++20 compiler
 - OpenSSL ≥ 3.0
-- emp-tool and emp-ot at the paired tag (see the version note above)
+- [emp-tool](https://github.com/emp-toolkit/emp-tool) and
+  [emp-ot](https://github.com/emp-toolkit/emp-ot) ≥ 1.0
 
 ## Build and install
 
@@ -135,34 +118,6 @@ vulnerabilities by email to Xiao Wang (wangxiao1254@gmail.com).
   revealed values are provisional until finalization succeeds — do not act on a
   revealed value across a trust boundary before that point.
 - There is no systematic constant-time guarantee.
-
-## Performance
-
-The tables below are historical numbers from the **v0.3.x line** (a
-multi-threaded engine), measured on two AWS EC2 m5.2xlarge servers with a
-throttled network, in million gates per second. The current `main` engine is
-single-threaded and has not been re-benchmarked, so treat these as context,
-not a benchmark of the alpha.
-
-### Boolean circuits
-
-|Threads|10 Mbps|20 Mbps|30 Mbps|50 Mbps|Localhost|
-|-------|-------|-------|-------|-------|---------|
-|1|5.1|7.8|8.6|8.6|8.6|
-|2|6|10|12.9|14.3|13.6|
-|3|6.3|10.9|14.5|17.3|18|
-|4|6.4|11.4|15.1|19|19.4|
-
-### Arithmetic circuits
-
-|Threads|100 Mbps|500 Mbps|1 Gbps|2 Gbps|Localhost|
-|-------|-------|-------|-------|-------|---------|
-|1|1.4|4.8|6.8|7.8|7.8|
-|2|1.4|5.6|8.7|10.2|10.4|
-|3|1.4|5.9|9.3|11.7|12.5|
-
-(The multi-thread columns reflect the v0.3.x engine and do not apply to the
-current single-threaded `main`.)
 
 ## [Acknowledgement, Reference, and Questions](https://github.com/emp-toolkit/emp-readme/blob/main/README.md#citation)
 

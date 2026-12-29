@@ -157,13 +157,14 @@ public:
 
   virtual ~ZKBoolBase() {
     delete polyproof;   // PolyProof::batch_check draws COTs via next_n — session still open
-    ferret->end();      // close the persistent streaming session (final round + chi-fold check)
-    delete ferret;
     // f2k machinery (only allocated if some f2k op ran). The leftover
     // f2k batch check already happened in the subclass dtor — it needs
     // the live vtable and the open Ferret session — so here we only
-    // free. delete nullptr is a no-op when f2k was unused.
+    // free, ahead of the Ferret that the f2k VOLE draws from. delete
+    // nullptr is a no-op when f2k was unused.
     delete f2k_vole;
+    ferret->end();      // close the persistent streaming session (final round + chi-fold check)
+    delete ferret;
   }
 
   // ---- Helper bit ops -------------------------------------------------
@@ -237,13 +238,15 @@ public:
   // product variant lives in ZKPermProof.)
 
   // Allocate the f2k stream + buffers on first use; pure-bool proofs never
-  // pay for it. The f2k VOLE shares this backend's Δ (BOB pins it); its
-  // own inner Ferret keeps its wire bytes separate from the bit Ferret.
+  // pay for it. The f2k VOLE draws its COTs from this backend's Ferret, so
+  // its values sit under the same Δ as the bits. It must not have a Ferret
+  // of its own: that one would take its Δ from the verifier separately, and
+  // under two different Δs the masks of the f2k batch check stop canceling,
+  // so the check value would give the verifier the prover's values.
   void f2k_init() {
     if (f2k_ready) return;
     f2k_vole = new F2kVOLE<AuthValueF2k>(party, io, /*malicious=*/true,
-                                         tuning::ferret_b10);
-    if (party == BOB) f2k_vole->set_delta(ferret->Delta);
+                                         tuning::ferret_b10, ferret);
     f2k_buffer_sz = f2k_vole->chunk_aligned_buf_sz();
     f2k_auth_buffer.resize(f2k_buffer_sz);
     f2k_left_mac.resize(f2k_buffer_sz);

@@ -10,7 +10,8 @@ Requires emp-tool and emp-ot newer than `v1.0.0-alpha.2` (their `main`):
 `BoolIO` calls emp-tool's `IOChannel::use_transcript_of`, and the OT and VOLE
 extensions take their session ids from the channel. The session ids and the
 changed Boolean checks below change every transcript, so both parties must
-upgrade together.
+upgrade together. emp-ot must also have the `Ferret*` argument of `Svole`,
+which the f2k wires pass the session's Ferret through.
 
 ### Security
 
@@ -20,6 +21,18 @@ that leaked witness data to the verifier, in `v1.0.0-alpha.1` and
 that is not a power of two or past `T` accesses, or with `ZKSet` past `T`
 queries of one value, is not sound against a cheating prover.
 
+- `f2k_mul` and `f2k_input` leaked the prover's values to a cheating verifier.
+  Their values came from an `F2kVOLE` with a Ferret of its own, whose `Δ` the
+  verifier set separately from the session's, and nothing the prover checked
+  held the two equal. With a different `Δ` there, the masks of the f2k batch
+  check, which come from the session's Ferret, no longer cancel, and the check
+  value gives the verifier a linear combination of the prover's masks: after
+  one multiplication, the product itself. The `F2kVOLE` now draws its COTs
+  from the session's Ferret, so its values sit under the session's `Δ` and the
+  verifier has no second one to choose. In the two alpha tags the permutation
+  proof multiplied with `f2k_mul`, so `ZKRam`, `ZKROM` and `ZKSet` proofs made
+  there are affected as well. A proof's `expected_cots` should count the f2k
+  VOLE's draws (`zk_session.h`).
 - `ZKROM` accepted any lookup value. A lookup wrote its record back stamped
   with the public clock, and nothing constrained the time the lookup claimed
   to read, so a lookup could read back its own write, with any value at any

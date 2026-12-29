@@ -54,7 +54,10 @@ public:
     // COT consumption wire-free. A proof draws one COT per AND gate and per
     // authenticated input bit, 128 per AND-gate, f2k or polynomial batch
     // check, 128 per f2k_pack_v, and 512 per batch of a permutation proof's
-    // product check. Both parties must pass the same value:
+    // product check. The f2k VOLE draws from the same COTs: about 17.2
+    // million at the proof's first f2k_input or f2k_mul, and 28,000 at each
+    // later refill, one per 2.7 million multiplications and one per as many
+    // inputs. Both parties must pass the same value:
     // it fixes the prepay schedule, and a mismatch desynchronizes the setup,
     // which then aborts or stalls. A proof that draws more than it prepaid
     // prepays another batch of the same size as it goes, so a low estimate

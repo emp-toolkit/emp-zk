@@ -2,7 +2,9 @@
 // batch boundaries. Each deviation is the simplest one a check must reject: a
 // prover that commits one wrong value under a consistent MAC, sends a wrong
 // revealed bit, or proves a false polynomial statement. The verifier must then
-// abort. Every run that completes prints "party P: finalize passed".
+// abort. One case has a cheating verifier instead, which tries to put the f2k
+// values under a Δ of its own. Every run that completes prints "party P:
+// finalize passed".
 //
 // usage: test_bool_cheat PARTY [MODE ARGS...]; without MODE it runs the honest
 // cases: a full AND-gate batch, one more gate than that, a reveal, enough f2k
@@ -11,6 +13,7 @@
 //   and N CHEAT        N AND gates; the prover lies about gate CHEAT (-1: none)
 //   reveal LIE         reveal an AND output; the prover lies about it if LIE=1
 //   f2k N CHEAT        N f2k multiplications; the prover lies about CHEAT
+//   f2k_delta          the verifier tries to set its own Δ on the f2k VOLE
 //   poly KIND HOLDS    a statement of kind inner / eq / eq2 / multi, true if
 //                      HOLDS=1 and false if HOLDS=0
 //   rollover EXPECTED  AND gates on both sides of a SilentFerret round, with
@@ -155,10 +158,32 @@ static void run_f2k(BoolIO *io, int party, int64_t n, int64_t cheat) {
   ZKBoolBase *e = make_engine(party, io, &cp);
   if (cp) cp->cheat_f2k = cheat;
   F2kAuthValue a = e->f2k_input(makeBlock(0, 3));
+  // One Δ: the f2k VOLE has no Ferret of its own that the verifier could key.
+  expecting(e->f2k_vole->base_ferret_ == e->ferret,
+            "f2k: the f2k VOLE must draw its COTs from the session's Ferret");
   F2kAuthValue acc = a;
   for (int64_t i = 0; i < n; ++i) e->f2k_mul(acc, acc, a);
   delete e;
   passed(party, "f2k " + to_string(n) + " " + to_string(cheat));
+}
+
+// A cheating verifier that wants the f2k values under a Δ′ of its own: the
+// masks of the f2k batch check would then stop canceling, and the check value
+// would give it the prover's values. The f2k VOLE takes its COTs, and with
+// them its Δ, from the session's Ferret, so setting a Δ on it is the only
+// handle there is, and the VOLE refuses it.
+static void run_f2k_delta(BoolIO *io, int party) {
+  CheatProver *cp;
+  ZKBoolBase *e = make_engine(party, io, &cp);
+  if (party == BOB) {
+    F2kVOLE<AuthValueF2k> vole(party, io, /*malicious=*/true,
+                               tuning::ferret_b10, e->ferret);
+    vole.set_delta(e->delta ^ makeBlock(1, 0));   // odd like Δ, and not Δ
+  }
+  F2kAuthValue a = e->f2k_input(makeBlock(0, 3)), c;
+  e->f2k_mul(c, a, a);
+  delete e;
+  passed(party, "f2k_delta");
 }
 
 // One polynomial statement. Both parties derive the same test values from
@@ -308,8 +333,8 @@ int main(int argc, char **argv) {
   auto arg = [&](int i) { return i < argc ? atoll(argv[i]) : -1; };
   const string mode = argc > 2 ? argv[2] : "";
   expecting(mode.empty() || mode == "and" || mode == "reveal" ||
-                mode == "f2k" || mode == "poly" || mode == "rollover" ||
-                mode == "padding" || mode == "role",
+                mode == "f2k" || mode == "f2k_delta" || mode == "poly" ||
+                mode == "rollover" || mode == "padding" || mode == "role",
             "test_bool_cheat: unknown mode");
 
   if (mode.empty()) {
@@ -325,6 +350,8 @@ int main(int argc, char **argv) {
     run_reveal(&io, party, arg(3) == 1);
   } else if (mode == "f2k") {
     run_f2k(&io, party, arg(3), arg(4));
+  } else if (mode == "f2k_delta") {
+    run_f2k_delta(&io, party);
   } else if (mode == "poly") {
     run_poly(&io, party, {argc > 3 ? argv[3] : ""}, arg(4) == 1);
   } else if (mode == "rollover") {

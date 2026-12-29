@@ -91,6 +91,9 @@ add_bool_cheat_case(reveal    "emp-zk-bool finalize" reveal 1)
 # f2k: a lie in the first chunk of the check, and in the last of three.
 add_bool_cheat_case(f2k       "emp-zk-bool f2k mult batch check" f2k 10 3)
 add_bool_cheat_case(f2k_late  "emp-zk-bool f2k mult batch check" f2k 3000 2500)
+# A verifier that tries to set a Δ of its own on the f2k VOLE, which draws from
+# the session's Ferret and refuses.
+add_bool_cheat_case(f2k_delta "sVOLE over a given Ferret" f2k_delta)
 foreach(kind inner eq eq2 multi)
     add_bool_cheat_case(poly_${kind} "boolean polynomial zkp fails" poly ${kind} 0)
 endforeach()
